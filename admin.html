@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0b1410" />
+  <title>Admin — GCTU Hostel Finder</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+
+  <style>
+    :root {
+      --bg: #0b1410;
+      --card: #121f19;
+      --input-bg: #0e1914;
+      --border: #1f3329;
+      --text: #f3f7f4;
+      --text-soft: #b8c7be;
+      --text-muted: #7f9488;
+      --green: #6ee7a8;
+      --gold: #e8d37a;
+      --danger: #f87171;
+    }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      background: radial-gradient(circle at top right, rgba(110,231,168,0.07), transparent 40%), var(--bg);
+      color: var(--text);
+      font-family: 'Inter', system-ui, sans-serif;
+      padding: 24px 18px 80px;
+      line-height: 1.5;
+    }
+    .wrap { max-width: 480px; margin: 0 auto; }
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 22px;
+      gap: 10px;
+    }
+    h1 { font-size: 1.45rem; font-weight: 800; letter-spacing: -0.02em; }
+    .badge {
+      background: rgba(110,231,168,0.12);
+      border: 1px solid rgba(110,231,168,0.35);
+      color: var(--green);
+      font-size: 0.76rem;
+      padding: 5px 11px;
+      border-radius: 999px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    .badge.out {
+      background: rgba(248,113,113,0.12);
+      border-color: rgba(248,113,113,0.35);
+      color: var(--danger);
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 22px;
+      padding: 22px 18px;
+      box-shadow: 0 14px 34px rgba(0,0,0,0.35);
+    }
+    .row { display: flex; flex-direction: column; gap: 13px; }
+    label {
+      font-size: 0.8rem;
+      color: var(--text-soft);
+      font-weight: 600;
+      margin-bottom: -8px;
+      display: block;
+    }
+    input, select, textarea {
+      width: 100%;
+      background: var(--input-bg);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 13px 14px;
+      border-radius: 12px;
+      font-size: 0.95rem;
+      font-family: inherit;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+    input:focus, select:focus, textarea:focus {
+      border-color: var(--green);
+      box-shadow: 0 0 0 3px rgba(110,231,168,0.12);
+    }
+    input::placeholder, textarea::placeholder { color: var(--text-muted); }
+    select option { background: #101c16; color: #f3f7f4; }
+    textarea { min-height: 85px; resize: vertical; }
+    input[type="file"] {
+      padding: 10px;
+      font-size: 0.88rem;
+      color: var(--text-soft);
+    }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    button {
+      background: var(--green);
+      color: #08120d;
+      font-weight: 700;
+      padding: 14px;
+      border: none;
+      border-radius: 12px;
+      cursor: pointer;
+      font-size: 0.98rem;
+      font-family: inherit;
+      transition: filter 0.2s, transform 0.1s;
+    }
+    button:hover { filter: brightness(1.05); }
+    button:active { transform: scale(0.99); }
+    button:disabled { opacity: 0.55; cursor: not-allowed; }
+    .ghost {
+      background: transparent;
+      color: var(--text-soft);
+      border: 1px solid var(--border);
+    }
+    .ghost:hover { background: rgba(255,255,255,0.04); }
+    .msg {
+      margin-top: 10px;
+      font-size: 0.88rem;
+      color: var(--green);
+      min-height: 20px;
+    }
+    .msg.err { color: var(--danger); }
+    .hidden { display: none !important; }
+    .preview-box {
+      height: 150px;
+      border-radius: 12px;
+      border: 1px dashed var(--border);
+      background: #0e1914 center/cover no-repeat;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--text-muted);
+      font-size: 0.82rem;
+    }
+    .hint {
+      font-size: 0.76rem;
+      color: var(--text-muted);
+      margin-top: 4px;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="topbar">
+      <h1><i class="fas fa-shield-halved" style="color: var(--green);"></i> Admin Upload</h1>
+      <span class="badge" id="statusBadge">Checking...</span>
+    </div>
+
+    <!-- LOGIN -->
+    <div id="loginView" class="card hidden">
+      <div class="row">
+        <div>
+          <label for="adminEmail">Admin Email</label>
+          <input type="email" id="adminEmail" placeholder="you@example.com" autocomplete="username" />
+        </div>
+        <div>
+          <label for="adminPassword">Password</label>
+          <input type="password" id="adminPassword" placeholder="••••••••" autocomplete="current-password" />
+        </div>
+        <button id="loginBtn">Log in</button>
+        <div class="msg" id="loginMsg"></div>
+      </div>
+    </div>
+
+    <!-- UPLOAD -->
+    <div id="uploadView" class="card hidden">
+      <form id="hostelForm" class="row">
+        <div>
+          <label for="name">Hostel name</label>
+          <input type="text" id="name" placeholder="e.g. Tesano Royal Annex" required />
+        </div>
+
+        <div>
+          <label for="location">Location</label>
+          <input type="text" id="location" placeholder="e.g. Tesano, Accra" required />
+        </div>
+
+        <div class="grid-2">
+          <div>
+            <label for="price">Price (GH₵ / month)</label>
+            <input type="number" id="price" placeholder="450" min="0" required />
+          </div>
+          <div>
+            <label for="distance">Distance from GCTU (km)</label>
+            <input type="number" step="0.1" id="distance" placeholder="0.5" min="0" required />
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div>
+            <label for="roomType">Room type</label>
+            <select id="roomType">
+              <option value="Single">Single room</option>
+              <option value="Shared">Shared room</option>
+              <option value="Self-Contained">Self-contained</option>
+            </select>
+          </div>
+          <div>
+            <label for="gender">Gender policy</label>
+            <select id="gender">
+              <option value="Mixed">Mixed</option>
+              <option value="Male">Male only</option>
+              <option value="Female">Female only</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div>
+            <label for="roomsLeft">Rooms available</label>
+            <input type="number" id="roomsLeft" value="1" min="0" />
+          </div>
+          <div>
+            <label for="rating">Rating (1–5)</label>
+            <input type="number" step="0.1" id="rating" value="4.5" min="1" max="5" />
+          </div>
+        </div>
+
+        <div>
+          <label for="caretaker">Caretaker name</label>
+          <input type="text" id="caretaker" placeholder="e.g. Kwame Mensah" required />
+        </div>
+
+        <div>
+          <label for="whatsapp">WhatsApp number</label>
+          <input type="tel" id="whatsapp" placeholder="233240000001" required />
+          <div class="hint">Use country code without + (e.g. 233240000001)</div>
+        </div>
+
+        <div>
+          <label for="amenities">Amenities</label>
+          <input type="text" id="amenities" placeholder="WiFi, Security, Water Tank, Study Area" />
+          <div class="hint">Separate with commas</div>
+        </div>
+
+        <div>
+          <label for="description">Description</label>
+          <textarea id="description" placeholder="Short description students will see..."></textarea>
+        </div>
+
+        <div>
+          <label for="photo">Hostel photo</label>
+          <div class="preview-box" id="previewBox">No photo selected</div>
+          <input type="file" id="photo" accept="image/*" required style="margin-top: 8px;" />
+          <div class="hint">JPG/PNG, under 5 MB recommended</div>
+        </div>
+
+        <button type="submit" id="submitBtn"><i class="fas fa-cloud-arrow-up"></i> Upload hostel</button>
+        <button type="button" class="ghost" id="logoutBtn"><i class="fas fa-right-from-bracket"></i> Log out</button>
+        <div class="msg" id="uploadMsg"></div>
+      </form>
+    </div>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+    import {
+      getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged
+    } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+    import {
+      getFirestore, collection, addDoc
+    } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+    import {
+      getStorage, ref, uploadBytes, getDownloadURL
+    } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-storage.js";
+
+    // =====================================================
+    // 🔑 1. PASTE YOUR FIREBASE CONFIG HERE (same as index.html)
+    // =====================================================
+    const firebaseConfig = {
+      apiKey: "YOUR_API_KEY",
+      authDomain: "YOUR_PROJECT.firebaseapp.com",
+      projectId: "YOUR_PROJECT_ID",
+      storageBucket: "YOUR_PROJECT.appspot.com",
+      messagingSenderId: "YOUR_SENDER_ID",
+      appId: "YOUR_APP_ID"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+    const storage = getStorage(app);
+
+    const loginView = document.getElementById("loginView");
+    const uploadView = document.getElementById("uploadView");
+    const statusBadge = document.getElementById("statusBadge");
+    const previewBox = document.getElementById("previewBox");
+    const photoInput = document.getElementById("photo");
+
+    // =====================================================
+    // 2. AUTH STATE
+    // =====================================================
+    onAuthStateChanged(auth, (user) => {
+      if (user) {
+        statusBadge.textContent = "Logged in";
+        statusBadge.classList.remove("out");
+        loginView.classList.add("hidden");
+        uploadView.classList.remove("hidden");
+      } else {
+        statusBadge.textContent = "Logged out";
+        statusBadge.classList.add("out");
+        loginView.classList.remove("hidden");
+        uploadView.classList.add("hidden");
+      }
+    });
+
+    document.getElementById("loginBtn").addEventListener("click", async () => {
+      const email = document.getElementById("adminEmail").value.trim();
+      const password = document.getElementById("adminPassword").value;
+      const msg = document.getElementById("loginMsg");
+      msg.textContent = "Signing in...";
+      msg.className = "msg";
+      try {
+        await signInWithEmailAndPassword(auth, email, password);
+        msg.textContent = "";
+      } catch (err) {
+        msg.textContent = "Login failed: " + err.message;
+        msg.className = "msg err";
+      }
+    });
+
+    document.getElementById("logoutBtn").addEventListener("click", () => signOut(auth));
+
+    // =====================================================
+    // 3. IMAGE PREVIEW
+    // =====================================================
+    photoInput.addEventListener("change", () => {
+      const file = photoInput.files[0];
+      if (!file) {
+        previewBox.style.backgroundImage = "";
+        previewBox.textContent = "No photo selected";
+        return;
+      }
+      const url = URL.createObjectURL(file);
+      previewBox.style.backgroundImage = `url('${url}')`;
+      previewBox.textContent = "";
+    });
+
+    // =====================================================
+    // 4. SUBMIT HOSTEL
+    // =====================================================
+    document.getElementById("hostelForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const btn = document.getElementById("submitBtn");
+      const msg = document.getElementById("uploadMsg");
+      btn.disabled = true;
+      btn.innerHTML = "Uploading...";
+      msg.textContent = "";
+      msg.className = "msg";
+
+      try {
+        if (!auth.currentUser) throw new Error("You must be logged in");
+
+        const file = photoInput.files[0];
+        if (!file) throw new Error("Please select a photo");
+        if (file.size > 5 * 1024 * 1024) throw new Error("Photo must be under 5 MB");
+
+        // 1. Upload image to Firebase Storage
+        const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
+        const imgRef = ref(storage, `hostels/${Date.now()}_${safeName}`);
+        await uploadBytes(imgRef, file);
+        const imageUrl = await getDownloadURL(imgRef);
+
+        // 2. Parse amenities
+        const amenitiesRaw = document.getElementById("amenities").value.trim();
+        const amenities = amenitiesRaw
+          ? amenitiesRaw.split(",").map(a => a.trim()).filter(Boolean)
+          : ["WiFi", "Security"];
+
+        // 3. Save to Firestore
+        await addDoc(collection(db, "hostels"), {
+          name: document.getElementById("name").value.trim(),
+          location: document.getElementById("location").value.trim(),
+          price: Number(document.getElementById("price").value),
+          roomType: document.getElementById("roomType").value,
+          gender: document.getElementById("gender").value,
+          distanceKm: Number(document.getElementById("distance").value),
+          availableRooms: Number(document.getElementById("roomsLeft").value || 1),
+          rating: Number(document.getElementById("rating").value || 4.5),
+          caretaker: document.getElementById("caretaker").value.trim(),
+          whatsapp: document.getElementById("whatsapp").value.replace(/[^\d]/g, ""),
+          amenities,
+          description: document.getElementById("description").value.trim(),
+          image: imageUrl,
+          createdAt: Date.now()
+        });
+
+        msg.textContent = "✅ Hostel uploaded successfully!";
+        msg.className = "msg";
+        e.target.reset();
+        previewBox.style.backgroundImage = "";
+        previewBox.textContent = "No photo selected";
+      } catch (err) {
+        msg.textContent = "❌ Error: " + err.message;
+        msg.className = "msg err";
+      }
+
+      btn.disabled = false;
+      btn.innerHTML = '<i class="fas fa-cloud-arrow-up"></i> Upload hostel';
+    });
+  </script>
+</body>
+</html>
