@@ -80,6 +80,7 @@
       align-items: center;
       gap: 6px;
       font-weight: 600;
+      width: auto;
     }
     .manage-btn:hover { background: rgba(232, 211, 122, 0.25); filter: none; }
     .manage-item {
@@ -89,6 +90,18 @@
     }
     .manage-item-name { font-weight: 700; font-size: 0.92rem; color: #fff; }
     .manage-item-meta { font-size: 0.78rem; color: var(--text-muted); }
+    .btn-edit {
+      background: rgba(110,231,168,0.12);
+      border: 1px solid rgba(110,231,168,0.35);
+      color: var(--green);
+      padding: 8px 12px;
+      border-radius: 10px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      cursor: pointer;
+      width: auto;
+    }
+    .btn-edit:hover { background: rgba(110,231,168,0.25); filter: none; }
     .btn-delete {
       background: rgba(248,113,113,0.14);
       border: 1px solid rgba(248,113,113,0.4);
@@ -101,6 +114,26 @@
       width: auto;
     }
     .btn-delete:hover { background: rgba(248,113,113,0.25); filter: none; }
+    .edit-banner {
+      background: rgba(232, 211, 122, 0.12);
+      border: 1px solid rgba(232, 211, 122, 0.35);
+      color: var(--gold);
+      padding: 10px 14px;
+      border-radius: 12px;
+      font-size: 0.85rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 6px;
+    }
+    .edit-banner button {
+      padding: 6px 10px;
+      font-size: 0.75rem;
+      background: transparent;
+      border: 1px solid var(--gold);
+      color: var(--gold);
+    }
   </style>
 </head>
 <body>
@@ -131,8 +164,13 @@
       </div>
     </div>
 
-    <!-- UPLOAD -->
+    <!-- UPLOAD / EDIT -->
     <div id="uploadView" class="card hidden">
+      <div id="editBanner" class="edit-banner hidden">
+        <span><i class="fas fa-pen"></i> Editing: <strong id="editingName"></strong></span>
+        <button type="button" onclick="cancelEdit()">Cancel</button>
+      </div>
+
       <form id="hostelForm" class="row">
         <div>
           <label for="name">Hostel name</label>
@@ -210,8 +248,8 @@
         <div>
           <label for="photo">Hostel photo</label>
           <div class="preview-box" id="previewBox">No photo selected</div>
-          <input type="file" id="photo" accept="image/*" required style="margin-top: 8px;" />
-          <div class="hint">Auto-compressed to fit free database plan</div>
+          <input type="file" id="photo" accept="image/*" style="margin-top: 8px;" />
+          <div class="hint" id="photoHint">Required for new hostels. Leave blank when editing to keep existing photo.</div>
         </div>
 
         <button type="submit" id="submitBtn"><i class="fas fa-cloud-arrow-up"></i> Upload hostel</button>
@@ -242,17 +280,18 @@
       getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged
     } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
     import {
-      getFirestore, collection, addDoc, getDocs, deleteDoc, doc, query, orderBy
+      getFirestore, collection, addDoc, getDocs, deleteDoc, doc,
+      query, orderBy, getDoc, updateDoc
     } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 
     const firebaseConfig = {
-  apiKey: "AIzaSyBhUOsnyH-ybi7UlKgLrHzWmkDw5NIhKvo",
-  authDomain: "gctu-hostel-finder.firebaseapp.com",
-  projectId: "gctu-hostel-finder",
-  storageBucket: "gctu-hostel-finder.firebasestorage.app",
-  messagingSenderId: "681904260051",
-  appId: "1:681904260051:web:b0c117de45d2e8f8102526"
-};
+      apiKey: "AIzaSyBhUOsnyh-ybI7UlKgLrHZWeKDw5NlnKvo",
+      authDomain: "gctu-hostel-finder.firebaseapp.com",
+      projectId: "gctu-hostel-finder",
+      storageBucket: "gctu-hostel-finder.firebasestorage.app",
+      messagingSenderId: "681904260051",
+      appId: "1:681904260051:web:b0c117de45d2e8f8102526"
+    };
 
     const app = initializeApp(firebaseConfig);
     const auth = getAuth(app);
@@ -265,6 +304,12 @@
     const statusBadge = document.getElementById("statusBadge");
     const previewBox = document.getElementById("previewBox");
     const photoInput = document.getElementById("photo");
+    const submitBtn = document.getElementById("submitBtn");
+    const editBanner = document.getElementById("editBanner");
+    const editingName = document.getElementById("editingName");
+
+    let editingId = null;
+    let editingExistingImage = null;
 
     onAuthStateChanged(auth, (user) => {
       if (user) {
@@ -304,8 +349,13 @@
     photoInput.addEventListener("change", () => {
       const file = photoInput.files[0];
       if (!file) {
-        previewBox.style.backgroundImage = "";
-        previewBox.textContent = "No photo selected";
+        if (editingExistingImage) {
+          previewBox.style.backgroundImage = `url('${editingExistingImage}')`;
+          previewBox.textContent = "";
+        } else {
+          previewBox.style.backgroundImage = "";
+          previewBox.textContent = "No photo selected";
+        }
         return;
       }
       const url = URL.createObjectURL(file);
@@ -342,21 +392,27 @@
 
     document.getElementById("hostelForm").addEventListener("submit", async (e) => {
       e.preventDefault();
-      const btn = document.getElementById("submitBtn");
       const msg = document.getElementById("uploadMsg");
-      btn.disabled = true;
-      btn.innerHTML = "Compressing & uploading...";
+      submitBtn.disabled = true;
+      submitBtn.innerHTML = "Saving...";
       msg.textContent = "";
       msg.className = "msg";
 
       try {
         if (!auth.currentUser) throw new Error("You must be logged in");
-        const file = photoInput.files[0];
-        if (!file) throw new Error("Please select a photo");
 
-        const imageBase64 = await compressImageToBase64(file, 720, 0.65);
-        if (imageBase64.length > 850000) {
-          throw new Error("Photo is still too large. Please choose a smaller image.");
+        const file = photoInput.files[0];
+        let imageBase64 = editingExistingImage;
+
+        if (file) {
+          imageBase64 = await compressImageToBase64(file, 720, 0.65);
+          if (imageBase64.length > 850000) {
+            throw new Error("Photo is still too large. Please choose a smaller image.");
+          }
+        }
+
+        if (!imageBase64) {
+          throw new Error("Please select a photo");
         }
 
         const amenitiesRaw = document.getElementById("amenities").value.trim();
@@ -364,7 +420,7 @@
           ? amenitiesRaw.split(",").map(a => a.trim()).filter(Boolean)
           : ["WiFi", "Security"];
 
-        await addDoc(collection(db, "hostels"), {
+        const payload = {
           name: document.getElementById("name").value.trim(),
           location: document.getElementById("location").value.trim(),
           price: Number(document.getElementById("price").value),
@@ -377,23 +433,45 @@
           whatsapp: document.getElementById("whatsapp").value.replace(/[^\d]/g, ""),
           amenities,
           description: document.getElementById("description").value.trim(),
-          image: imageBase64,
-          createdAt: Date.now()
-        });
+          image: imageBase64
+        };
 
-        msg.textContent = "✅ Hostel uploaded successfully!";
-        msg.className = "msg";
-        e.target.reset();
-        previewBox.style.backgroundImage = "";
-        previewBox.textContent = "No photo selected";
+        if (editingId) {
+          await updateDoc(doc(db, "hostels", editingId), payload);
+          msg.textContent = "✅ Hostel updated successfully!";
+        } else {
+          payload.createdAt = Date.now();
+          await addDoc(collection(db, "hostels"), payload);
+          msg.textContent = "✅ Hostel uploaded successfully!";
+        }
+
+        resetForm();
       } catch (err) {
         msg.textContent = "❌ Error: " + err.message;
         msg.className = "msg err";
       }
 
-      btn.disabled = false;
-      btn.innerHTML = '<i class="fas fa-cloud-arrow-up"></i> Upload hostel';
+      submitBtn.disabled = false;
+      submitBtn.innerHTML = editingId
+        ? '<i class="fas fa-floppy-disk"></i> Save changes'
+        : '<i class="fas fa-cloud-arrow-up"></i> Upload hostel';
     });
+
+    function resetForm() {
+      document.getElementById("hostelForm").reset();
+      previewBox.style.backgroundImage = "";
+      previewBox.textContent = "No photo selected";
+      editingId = null;
+      editingExistingImage = null;
+      editBanner.classList.add("hidden");
+      submitBtn.innerHTML = '<i class="fas fa-cloud-arrow-up"></i> Upload hostel';
+      photoInput.required = true;
+    }
+
+    window.cancelEdit = function() {
+      resetForm();
+      document.getElementById("uploadMsg").textContent = "";
+    };
 
     window.toggleManage = function() {
       const showingManage = !manageView.classList.contains("hidden");
@@ -426,9 +504,14 @@
                 <div class="manage-item-name">${h.name || "Unnamed"}</div>
                 <div class="manage-item-meta">GH₵ ${h.price || 0} · ${h.location || ""}</div>
               </div>
-              <button class="btn-delete" onclick="deleteHostel('${d.id}', '${safeName}')">
-                <i class="fas fa-trash"></i> Delete
-              </button>
+              <div style="display:flex; gap:6px; flex-shrink:0;">
+                <button class="btn-edit" onclick="startEdit('${d.id}')">
+                  <i class="fas fa-pen"></i> Edit
+                </button>
+                <button class="btn-delete" onclick="deleteHostel('${d.id}', '${safeName}')">
+                  <i class="fas fa-trash"></i>
+                </button>
+              </div>
             </div>
           `;
         }).join("");
@@ -437,10 +520,53 @@
       }
     }
 
+    window.startEdit = async function(id) {
+      try {
+        const snap = await getDoc(doc(db, "hostels", id));
+        if (!snap.exists()) throw new Error("Hostel not found");
+        const h = snap.data();
+
+        editingId = id;
+        editingExistingImage = h.image || "";
+
+        document.getElementById("name").value = h.name || "";
+        document.getElementById("location").value = h.location || "";
+        document.getElementById("price").value = h.price || "";
+        document.getElementById("distance").value = h.distanceKm || "";
+        document.getElementById("roomType").value = h.roomType || "Single";
+        document.getElementById("gender").value = h.gender || "Mixed";
+        document.getElementById("roomsLeft").value = h.availableRooms ?? 1;
+        document.getElementById("rating").value = h.rating ?? 4.5;
+        document.getElementById("caretaker").value = h.caretaker || "";
+        document.getElementById("whatsapp").value = h.whatsapp || "";
+        document.getElementById("amenities").value = (h.amenities || []).join(", ");
+        document.getElementById("description").value = h.description || "";
+        photoInput.value = "";
+        photoInput.required = false;
+
+        if (h.image) {
+          previewBox.style.backgroundImage = `url('${h.image}')`;
+          previewBox.textContent = "";
+        }
+
+        editingName.textContent = h.name || "Hostel";
+        editBanner.classList.remove("hidden");
+        submitBtn.innerHTML = '<i class="fas fa-floppy-disk"></i> Save changes';
+
+        manageView.classList.add("hidden");
+        uploadView.classList.remove("hidden");
+        document.getElementById("uploadMsg").textContent = "";
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      } catch (err) {
+        alert("Could not load hostel: " + err.message);
+      }
+    };
+
     window.deleteHostel = async function(id, name) {
       if (!confirm(`Delete "${name}"? This cannot be undone.`)) return;
       try {
         await deleteDoc(doc(db, "hostels", id));
+        if (editingId === id) resetForm();
         loadManageList();
       } catch (err) {
         alert("Delete failed: " + err.message);
